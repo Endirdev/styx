@@ -79,7 +79,7 @@ export function drawGame(ctx, game, highScores, now) {
     ctx.fillText('PAUSED', 320, 194);
     ctx.font = '14px monospace';
     ctx.fillStyle = PALETTE[C.LIGHT_CYAN];
-    ctx.fillText('PRESS ANY KEY', 320, 220);
+    ctx.fillText('PRESS ANY KEY OR TAP', 320, 220);
   }
 
   if (game.state === 'gameOver') {
@@ -93,7 +93,7 @@ export function drawGame(ctx, game, highScores, now) {
     ctx.fillText(`SCORE ${game.score}`, 320, 218);
     ctx.font = '13px monospace';
     ctx.fillStyle = PALETTE[C.LIGHT_GRAY];
-    ctx.fillText('PRESS ANY KEY', 320, 244);
+    ctx.fillText('PRESS ANY KEY OR TAP', 320, 244);
   }
 
   if (game.state === 'levelComplete') {
@@ -219,7 +219,7 @@ function drawTitle(ctx, highScores, now) {
   if (((now / 500) | 0) % 2 === 0) {
     ctx.fillStyle = PALETTE[C.WHITE];
     ctx.font = 'bold 20px monospace';
-    ctx.fillText('PRESS ANY KEY', 320, 380);
+    ctx.fillText('PRESS ANY KEY OR TAP', 320, 380);
   }
 }
 
@@ -242,5 +242,5 @@ function drawInitials(ctx, game, now) {
   ctx.fillText(`SCORE ${game.score}`, 320, 300);
   ctx.font = '14px monospace';
   ctx.fillStyle = PALETTE[C.LIGHT_GRAY];
-  ctx.fillText('PRESS ENTER WHEN DONE', 320, 340);
+  ctx.fillText('PRESS ENTER OR SAVE', 320, 340);
 }

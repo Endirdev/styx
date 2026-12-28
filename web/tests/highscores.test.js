@@ -198,3 +198,29 @@ test('initials editing handles Backspace, Space padding, NumpadEnter, and blank 
   assert.equal(formatInitials(' __'), '...');
   assert.deepEqual(flow.scores, [{ name: '...', score: 300 }]);
 });
+
+test('setEntry sanitizes, truncates, pads, and commits mobile input cleanly', () => {
+  const storage = makeStorage();
+  const flow = new HighScoreFlow({ storage });
+  const game = new Game();
+  game.startGame();
+  game.score = 777;
+  game.state = 'gameOver';
+
+  // Ignored outside initials state.
+  assert.equal(flow.setEntry(game, 'abc'), '');
+
+  flow.onStateChange(game, 'dying');
+  assert.equal(flow.setEntry(game, 'a!b@c#d'), 'ABC');
+  assert.equal(game.initialsEntry, 'ABC');
+  assert.equal(flow.initialsIndex, 2);
+
+  assert.equal(flow.setEntry(game, 'z'), 'Z');
+  assert.equal(game.initialsEntry, 'Z__');
+  assert.equal(flow.initialsIndex, 1);
+
+  assert.equal(flow.commit(game), true);
+  assert.equal(game.state, 'gameOver');
+  assert.equal(game.scoreSubmitted, true);
+  assert.deepEqual(flow.scores, [{ name: 'Z  ', score: 777 }]);
+});

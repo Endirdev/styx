@@ -2,50 +2,493 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Styx (1984) — Web Port</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #111;
+    --panel: #1a1a1a;
+    --border: #444;
+    --text: #eee;
+    --cyan: #55ffff;
+    --red: #ff5555;
+    --red-dim: #aa2222;
+    --stick-size: 148px;
+    --pip-r: 66px;
+    --cut-size: 112px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; background: #111; color: #eee;
-    display: flex; flex-direction: column; align-items: center;
-    font-family: ui-monospace, Menlo, Consolas, monospace; padding: 16px;
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    padding: 16px;
   }
-  h1 { font-size: 20px; margin: 0 0 12px; letter-spacing: 2px; }
+  .app {
+    width: 100%;
+    max-width: 1024px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .topbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    gap: 12px;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0;
+    letter-spacing: 2px;
+  }
+  .mobile-actions {
+    display: none;
+    gap: 6px;
+    align-items: center;
+  }
+  .util-btn {
+    background: #222;
+    color: #eee;
+    border: 1px solid #555;
+    border-radius: 6px;
+    padding: 6px 10px;
+    min-height: 36px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .util-btn.active {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: #142a2a;
+  }
+  .stage {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .canvas-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
   canvas {
-    width: min(96vw, 800px); height: auto; background: #000;
-    image-rendering: pixelated; border: 1px solid #444;
+    width: min(96vw, 800px);
+    height: auto;
+    aspect-ratio: 640 / 400;
+    display: block;
+    background: #000;
+    image-rendering: pixelated;
+    border: 1px solid var(--border);
+    touch-action: none;
   }
-  .help { max-width: 1024px; margin-top: 12px; line-height: 1.6; font-size: 14px; }
-  kbd { background: #222; border: 1px solid #555; border-bottom-width: 2px; padding: 0 5px; border-radius: 3px; }
-  #touch-controls { display: none; gap: 8px; margin-top: 14px; }
-  @media (pointer: coarse) { #touch-controls { display: flex; } }
-  #touch-controls button {
-    width: 56px; height: 56px; font-size: 22px; background: #222; color: #fff;
-    border: 1px solid #666; border-radius: 8px; touch-action: none;
+  .initials-bar {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 320px;
   }
-  #touch-controls button:active { background: #446; }
-  #steer-btn { width: 96px !important; font-size: 14px !important; }
+  #initials-bar[hidden] { display: none; }
+  .initials-bar input {
+    flex: 1;
+    min-width: 0;
+    background: #000;
+    color: #fff;
+    border: 2px solid var(--cyan);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .initials-bar button {
+    background: var(--cyan);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 16px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .initials-bar button:disabled {
+    background: #333;
+    color: #777;
+    cursor: default;
+  }
+  .touch-zone {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* 8-way thumbstick */
+  .stick {
+    position: relative;
+    width: var(--stick-size);
+    height: var(--stick-size);
+    border-radius: 50%;
+    background: radial-gradient(circle at center, #252525 0%, #181818 68%, #101010 100%);
+    border: 2px solid #555;
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.75);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .stick-arrow {
+    position: absolute;
+    color: #555;
+    font-size: 14px;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .stick-arrow.n { top: 14px; left: 50%; transform: translateX(-50%); }
+  .stick-arrow.s { bottom: 14px; left: 50%; transform: translateX(-50%); }
+  .stick-arrow.w { left: 16px; top: 50%; transform: translateY(-50%); }
+  .stick-arrow.e { right: 16px; top: 50%; transform: translateY(-50%); }
+  .stick-pip {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #3c3c3c;
+    pointer-events: none;
+    transform: translate(-50%, -50%) rotate(var(--a)) translateX(var(--pip-r));
+    transition: background 60ms ease, box-shadow 60ms ease;
+  }
+  .stick-pip[data-dir="0"] { --a: 0deg; }
+  .stick-pip[data-dir="1"] { --a: -45deg; }
+  .stick-pip[data-dir="2"] { --a: -90deg; }
+  .stick-pip[data-dir="3"] { --a: -135deg; }
+  .stick-pip[data-dir="4"] { --a: 180deg; }
+  .stick-pip[data-dir="5"] { --a: 135deg; }
+  .stick-pip[data-dir="6"] { --a: 90deg; }
+  .stick-pip[data-dir="7"] { --a: 45deg; }
+  .stick-pip.active {
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  .stick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 56px;
+    height: 56px;
+    margin-left: -28px;
+    margin-top: -28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #4f4f4f, #2a2a2a 70%);
+    border: 2px solid #888;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+    transform: translate(0px, 0px);
+    will-change: transform;
+  }
+  .stick.active { border-color: var(--cyan); }
+  .stick.active .stick-knob { border-color: var(--cyan); }
+  /* Hold-to-CUT action button */
+  .cut-btn {
+    width: var(--cut-size);
+    height: var(--cut-size);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #4a2020, #2a1010 75%);
+    border: 3px solid var(--red-dim);
+    color: #fff;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65), inset 0 1px 6px rgba(255, 85, 85, 0.25);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: pointer;
+    transition: transform 60ms ease, background 60ms ease, border-color 60ms ease, box-shadow 60ms ease;
+  }
+  .cut-label {
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+  .cut-sub {
+    font-size: 10px;
+    color: #ccc;
+    letter-spacing: 1px;
+  }
+  .cut-btn.active {
+    background: radial-gradient(circle at center, #dd3333, #881111 85%);
+    border-color: var(--red);
+    box-shadow: 0 0 18px rgba(255, 85, 85, 0.75);
+    transform: scale(0.95);
+  }
+  .help {
+    max-width: 1024px;
+    margin-top: 12px;
+    line-height: 1.6;
+    font-size: 14px;
+  }
+  .help-mobile { display: none; }
+  #help-close {
+    display: none;
+    margin-top: 12px;
+    width: 100%;
+  }
+  kbd {
+    background: #222;
+    border: 1px solid #555;
+    border-bottom-width: 2px;
+    padding: 0 5px;
+    border-radius: 3px;
+  }
+
+  /* Touch / Mobile layout */
+  @media (pointer: coarse), (hover: none) {
+    body {
+      height: 100dvh;
+      min-height: 100dvh;
+      overflow: hidden;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    .app {
+      height: 100%;
+      justify-content: space-between;
+    }
+    .topbar {
+      justify-content: space-between;
+      margin-bottom: 6px;
+      flex: 0 0 auto;
+    }
+    .mobile-actions { display: flex; }
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-areas:
+        "canvas canvas"
+        "left right";
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto 1fr;
+      align-items: center;
+      justify-items: center;
+      gap: 8px;
+    }
+    .canvas-wrap {
+      grid-area: canvas;
+      width: 100%;
+    }
+    canvas {
+      width: min(100%, calc(46dvh * 1.6));
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .initials-bar { display: flex; }
+    .touch-zone { display: flex; width: 100%; height: 100%; }
+    .touch-left { grid-area: left; }
+    .touch-right { grid-area: right; }
+    .help { display: none; }
+    .help-mobile { display: block; }
+    .help.open {
+      display: block;
+      position: fixed;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: min(92vw, 440px);
+      max-height: 82dvh;
+      overflow-y: auto;
+      background: #141414;
+      border: 2px solid var(--cyan);
+      border-radius: 10px;
+      padding: 16px;
+      margin: 0;
+      z-index: 20;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+    }
+    .help.open #help-close { display: block; }
+  }
+  body.touch-active {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  body.touch-active .app {
+    height: 100%;
+    justify-content: space-between;
+  }
+  body.touch-active .topbar {
+    justify-content: space-between;
+    margin-bottom: 6px;
+    flex: 0 0 auto;
+  }
+  body.touch-active .mobile-actions { display: flex; }
+  body.touch-active .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-areas:
+      "canvas canvas"
+      "left right";
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    justify-items: center;
+    gap: 8px;
+  }
+  body.touch-active .canvas-wrap {
+    grid-area: canvas;
+    width: 100%;
+  }
+  body.touch-active canvas {
+    width: min(100%, calc(46dvh * 1.6));
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  body.touch-active .initials-bar { display: flex; }
+  body.touch-active .touch-zone { display: flex; width: 100%; height: 100%; }
+  body.touch-active .touch-left { grid-area: left; }
+  body.touch-active .touch-right { grid-area: right; }
+  body.touch-active .help { display: none; }
+  body.touch-active .help-mobile { display: block; }
+  body.touch-active .help.open {
+    display: block;
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: min(92vw, 440px);
+    max-height: 82dvh;
+    overflow-y: auto;
+    background: #141414;
+    border: 2px solid var(--cyan);
+    border-radius: 10px;
+    padding: 16px;
+    margin: 0;
+    z-index: 20;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+  }
+  body.touch-active .help.open #help-close { display: block; }
+
+  @media (pointer: coarse) and (orientation: landscape) and (max-height: 540px),
+         (hover: none) and (orientation: landscape) and (max-height: 540px) {
+    :root {
+      --stick-size: 132px;
+      --pip-r: 58px;
+      --cut-size: 104px;
+    }
+    .stage {
+      grid-template-areas: "left canvas right";
+      grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
+      grid-template-rows: 1fr;
+    }
+    canvas {
+      width: min(calc(100vw - 300px), calc((100dvh - 56px) * 1.6));
+    }
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    body.touch-active {
+      --stick-size: 132px;
+      --pip-r: 58px;
+      --cut-size: 104px;
+    }
+    body.touch-active .stage {
+      grid-template-areas: "left canvas right";
+      grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
+      grid-template-rows: 1fr;
+    }
+    body.touch-active canvas {
+      width: min(calc(100vw - 300px), calc((100dvh - 56px) * 1.6));
+    }
+  }
 </style>
 </head>
 <body>
-<h1>STYX</h1>
-<canvas id="game" width="640" height="400" aria-label="Styx game screen"></canvas>
-<div id="touch-controls">
-  <button data-key="ArrowUp" aria-label="Up">&#8593;</button>
-  <button data-key="ArrowLeft" aria-label="Left">&#8592;</button>
-  <button data-key="ArrowDown" aria-label="Down">&#8595;</button>
-  <button data-key="ArrowRight" aria-label="Right">&#8594;</button>
-  <button id="steer-btn" aria-label="Steer (draw)">STEER</button>
-</div>
-<div class="help">
-  <p><strong>How to play:</strong> Your figure rides the walls automatically. Press the opposite direction to reverse along the wall, or hold <kbd>Shift</kbd>
-  (or <kbd>F1</kbd>) and steer with <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
-  (or Numpad, or hold two keys for diagonals) to leave the wall and cut across the field. Touching a wall seals the
-  cut: the side away from the Styx is filled and scored. Avoid the colourful Styx ribbon and the wall sparks — and don't stall in mid-cut!</p>
-  <p><kbd>P</kbd> pause &middot; <kbd>M</kbd> sound on/off &middot; Fill in 80%+ to complete the level (1,000 bonus per whole % over 80%).
-  Score is multiplied by the cycling <strong>x1 / x5 / x10</strong> bonus.</p>
-  <p>Web port of the 1984 DOS game by Windmill Software, built from the decompilation in this repository.</p>
+<div class="app">
+  <header class="topbar">
+    <h1>STYX</h1>
+    <div class="mobile-actions">
+      <button id="pause-btn" class="util-btn" type="button" aria-pressed="false">PAUSE</button>
+      <button id="mute-btn" class="util-btn" type="button" aria-pressed="false">SFX</button>
+      <button id="help-btn" class="util-btn" type="button" aria-expanded="false" aria-controls="help-panel">?</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="canvas-wrap">
+      <canvas id="game" width="640" height="400" aria-label="Styx game screen"></canvas>
+      <form id="initials-bar" class="initials-bar" hidden>
+        <input id="initials-input" type="text" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="AAA" aria-label="High score initials">
+        <button id="initials-submit" type="submit" disabled>SAVE</button>
+      </form>
+    </div>
+
+    <div id="touch-left" class="touch-zone touch-left" aria-label="Direction stick">
+      <div id="stick" class="stick">
+        <span class="stick-arrow n">&#8593;</span>
+        <span class="stick-arrow s">&#8595;</span>
+        <span class="stick-arrow w">&#8592;</span>
+        <span class="stick-arrow e">&#8594;</span>
+        <span class="stick-pip" data-dir="0"></span>
+        <span class="stick-pip" data-dir="1"></span>
+        <span class="stick-pip" data-dir="2"></span>
+        <span class="stick-pip" data-dir="3"></span>
+        <span class="stick-pip" data-dir="4"></span>
+        <span class="stick-pip" data-dir="5"></span>
+        <span class="stick-pip" data-dir="6"></span>
+        <span class="stick-pip" data-dir="7"></span>
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+    </div>
+
+    <div id="touch-right" class="touch-zone touch-right">
+      <button id="steer-btn" class="cut-btn" type="button" aria-label="Hold to cut across field">
+        <span class="cut-label">CUT</span>
+        <span class="cut-sub">HOLD</span>
+      </button>
+    </div>
+  </main>
+
+  <div id="help-panel" class="help">
+    <p><strong>How to play:</strong> Your figure rides the walls automatically. Press the opposite direction to reverse along the wall, or hold <kbd>Shift</kbd>
+    (or <kbd>F1</kbd>) and steer with <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+    (or Numpad, or hold two keys for diagonals) to leave the wall and cut across the field. Touching a wall seals the
+    cut: the side away from the Styx is filled and scored. Avoid the colourful Styx ribbon and the wall sparks — and don't stall in mid-cut!</p>
+    <p class="help-mobile"><strong>Mobile controls:</strong> Use your left thumb on the 8-way stick to steer (drag opposite your heading to reverse on a wall) and hold <strong>CUT</strong> with your right thumb to leave the wall and draw. Tap the screen to start or resume.</p>
+    <p><kbd>P</kbd> pause &middot; <kbd>M</kbd> sound on/off &middot; Fill in 80%+ to complete the level (1,000 bonus per whole % over 80%).
+    Score is multiplied by the cycling <strong>x1 / x5 / x10</strong> bonus.</p>
+    <p>Web port of the 1984 DOS game by Windmill Software, built from the decompilation in this repository.</p>
+    <button id="help-close" class="util-btn" type="button">CLOSE</button>
+  </div>
 </div>
 <script type="module" src="src/main.js"></script>
 </body>

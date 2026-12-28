@@ -102,4 +102,15 @@ export class HighScoreFlow {
     game.initialsEntry = entry.join('');
     return false;
   }
+
+  setEntry(game, rawText) {
+    if (game.state !== 'initials') return '';
+    const sanitized = String(rawText || '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9. ]/g, '')
+      .slice(0, 3);
+    game.initialsEntry = sanitized.padEnd(3, '_');
+    this.initialsIndex = Math.min(2, sanitized.length);
+    return sanitized;
+  }
 }

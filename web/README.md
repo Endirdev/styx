@@ -29,7 +29,11 @@ First use: repo **Settings → Pages → Build and deployment → Source: GitHub
 | `P` | Pause / resume |
 | `M` | Sound on/off |
 
-On touch devices an on-screen D-pad and STEER button appear.
+On touch devices (portrait or landscape) an 8-way thumbstick (left thumb) and
+a hold-to-<strong>CUT</strong> button (right thumb) appear, along with
+<strong>PAUSE</strong>, <strong>SFX</strong>, and <strong>?</strong> buttons and
+an on-screen initials input for high scores. Tap the screen to start or resume.
+Append `?touch=1` on desktop to preview the touch layout.
 
 Release the steer key to stall in mid-cut — stalling for too long (or hitting
 your own trail) charges the fuse timer and is fatal, as in the original.
@@ -64,8 +68,10 @@ Touching a wall seals the cut: the side away from the Styx is filled and scored.
 | `src/engine.js` | Pure game logic (no DOM) — 2-phase wall-following, cuts, flood fill, 8-segment Styx, sparks, scoring |
 | `src/render.js` | 640×400 canvas renderer (4×4 px per cell, CGA 16-colour palette, XOR player sprite, death burst) |
 | `src/audio.js` | PC-speaker-style square-wave effects via WebAudio (8253 PIT divisor frequencies) |
-| `src/main.js` | Input, fixed-timestep loop (8 Hz iterations × 5 interleaved sub-steps = 40 Hz: player 5 / Styx 3 / spark 4), high scores |
-| `tests/engine.test.js` | `node --test` unit tests for Styx ribbon, capture, scoring/bonus, deaths, wall-following, multiplier cycle |
+| `src/highscores.js` | Pure high-score persistence and initials entry flow (`localStorage` + mobile input support) |
+| `src/input.js` | Pure keyboard + 8-way thumbstick direction/steering helpers |
+| `src/main.js` | Input (keyboard + pointer-captured touch), fixed-timestep loop (8 Hz iterations × 5 interleaved sub-steps = 40 Hz: player 5 / Styx 3 / spark 4), UI chrome |
+| `tests/*.test.js` | `node --test` unit tests for engine, high-score flow, and input helpers |
 
 ## Tests
 

@@ -1,0 +1,16 @@
+# Local-only original game files and decompilation artifacts
+/Styx/
+/Styx_1984.zip
+/dosbox.conf
+/decomp/
+
+# OS / editor / local tooling
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+node_modules/
+*.log

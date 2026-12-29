@@ -28,16 +28,20 @@ First use: repo **Settings → Pages → Build and deployment → Source: GitHub
 | Direction reversal while on the wall | Toggle wall-follow handedness |
 | `P` | Pause / resume |
 | `M` | Sound on/off |
+| `V` | Toggle spark ("worm") style: high-visibility (default) / original |
 
 On touch devices (portrait or landscape) an 8-way thumbstick (left thumb) and
 a hold-to-<strong>CUT</strong> button (right thumb) appear, along with
 <strong>STICK/SWIPE</strong>, <strong>FULL</strong> (fullscreen, when supported
 by the browser), <strong>PAUSE</strong>, <strong>SFX</strong>, and <strong>?</strong>
-buttons and an on-screen initials input for high scores. In <strong>Swipe</strong>
+buttons (with the <strong>WORM</strong> visibility toggle inside <strong>?</strong>)
+and an on-screen initials input for high scores. In <strong>Swipe</strong>
 mode the graphical stick and CUT button hide so you can swipe anywhere to move
-and cut continuously until the next swipe or until the cut seals. Tap the
-screen to start or resume. Append `?touch=1` on desktop to preview the touch
-layout (or `?touch=1&controls=swipe` for swipe mode).
+and cut continuously until the next swipe or until the cut seals; swipes bias
+strongly toward orthogonal directions (`±36°`) to avoid accidental diagonals.
+Tap the screen to start or resume. Append `?touch=1` on desktop to preview the
+touch layout (or `?touch=1&controls=swipe` for swipe mode, `?spark=original` for
+the classic spark look).
 
 Release the steer key to stall in mid-cut — stalling for too long (or hitting
 your own trail) charges the fuse timer and is fatal, as in the original.
@@ -57,9 +61,11 @@ Touching a wall seals the cut: the side away from the Styx is filled and scored.
   bouncing off walls) and shifts colour every 8 updates across 5 CGA colours
   (cyan, magenta, brown, light blue, light green); count 1 below level 3, else 2.
   Touching your exposed trail or colliding with you while drawing kills you.
-- **Sparks:** wall-followers crawling along the perimeter with a dashed
-  trail growing up to 60 cells; count 1 below level 2, else 2. Getting within
-  3 cells kills you.
+- **Sparks:** wall-followers crawling along the perimeter with a trail
+  growing up to 60 cells; count 1 below level 2, else 2. Getting within
+  3 cells kills you. Rendered with a high-visibility yellow/magenta trail
+  and pulsing cross head by default (toggleable back to the original dark-gray
+  dashed trail and single white head via `V` or the **WORM** button).
 - High scores (10 entries, initials entry) persist in `localStorage`
   — the disk routines in the original dump were stubs, so the port
   improves on persistence deliberately.

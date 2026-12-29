@@ -10,6 +10,7 @@ import {
 } from './input.js';
 
 const CONTROL_MODE_KEY = 'styx-control-mode-v1';
+const SPARK_STYLE_KEY = 'styx-spark-style-v1';
 const SWIPE_THRESHOLD = 22;
 
 const canvas = document.getElementById('game');
@@ -28,6 +29,7 @@ const muteBtn = document.getElementById('mute-btn');
 const helpBtn = document.getElementById('help-btn');
 const helpPanel = document.getElementById('help-panel');
 const helpClose = document.getElementById('help-close');
+const sparkStyleBtn = document.getElementById('spark-style-btn');
 const initialsBar = document.getElementById('initials-bar');
 const initialsInput = document.getElementById('initials-input');
 const initialsSubmit = document.getElementById('initials-submit');
@@ -47,6 +49,18 @@ function loadControlMode() {
 
 let controlMode = loadControlMode();
 document.body.classList.toggle('swipe-mode', controlMode === 'swipe');
+
+function loadSparkStyle() {
+  const qp = params.get('spark');
+  if (qp === 'original' || qp === 'enhanced') return qp;
+  try {
+    const saved = localStorage.getItem(SPARK_STYLE_KEY);
+    if (saved === 'original' || saved === 'enhanced') return saved;
+  } catch { /* private mode */ }
+  return 'enhanced';
+}
+
+let sparkStyle = loadSparkStyle();
 
 const fullscreenSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 if (fullscreenBtn && !fullscreenSupported) fullscreenBtn.hidden = true;
@@ -129,6 +143,12 @@ function setControlMode(mode) {
   syncUi();
 }
 
+function setSparkStyle(style) {
+  sparkStyle = style === 'original' ? 'original' : 'enhanced';
+  try { localStorage.setItem(SPARK_STYLE_KEY, sparkStyle); } catch { /* private mode */ }
+  syncUi();
+}
+
 function isFullscreen() {
   return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 }
@@ -178,6 +198,12 @@ function syncUi() {
     muteBtn.textContent = sound.enabled ? 'SFX' : 'MUTE';
     muteBtn.setAttribute('aria-pressed', String(!sound.enabled));
     muteBtn.classList.toggle('active', !sound.enabled);
+  }
+  if (sparkStyleBtn) {
+    const original = sparkStyle === 'original';
+    sparkStyleBtn.textContent = original ? 'WORM: ORIGINAL' : 'WORM: HIGH-VIS';
+    sparkStyleBtn.setAttribute('aria-pressed', String(original));
+    sparkStyleBtn.classList.toggle('active', !original);
   }
   if (initialsBar) {
     const active = game.state === 'initials';
@@ -243,6 +269,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyM' && !e.repeat) { sound.enabled = !sound.enabled; syncUi(); return; }
+  if (e.code === 'KeyV' && !e.repeat) {
+    setSparkStyle(sparkStyle === 'original' ? 'enhanced' : 'original');
+    return;
+  }
   if (game.state === 'title' || game.state === 'gameOver' || game.state === 'paused') {
     if (!e.repeat) advanceOverlayState();
     return;
@@ -430,6 +460,11 @@ if (helpBtn && helpPanel) {
 if (helpClose) {
   helpClose.addEventListener('click', () => setHelpOpen(false));
 }
+if (sparkStyleBtn) {
+  sparkStyleBtn.addEventListener('click', () => {
+    setSparkStyle(sparkStyle === 'original' ? 'enhanced' : 'original');
+  });
+}
 
 // Mobile initials entry bar
 if (initialsInput) {
@@ -491,7 +526,7 @@ function frame(now) {
       syncUi();
     }
   }
-  drawGame(ctx, game, highScoreFlow.scores, now);
+  drawGame(ctx, game, highScoreFlow.scores, now, { sparkStyle });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

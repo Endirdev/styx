@@ -9,7 +9,7 @@ const CELL_H = 4;
 const CANVAS_W = GRID_W * CELL_W; // 640
 const CANVAS_H = GRID_H * CELL_H; // 400
 
-export function drawGame(ctx, game, highScores, now) {
+export function drawGame(ctx, game, highScores, now, { sparkStyle = 'enhanced' } = {}) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   if (game.state === 'title') return drawTitle(ctx, highScores, now);
@@ -38,16 +38,8 @@ export function drawGame(ctx, game, highScores, now) {
     }
   }
 
-  // Spark trails + heads (0x11fa8: alternating dark-gray XOR dashes on the wall + bright head).
-  for (const s of game.sparks) {
-    if (s.spawning) continue;
-    ctx.fillStyle = PALETTE[C.GRAY];
-    for (const p of s.trail) {
-      if (p.dash) ctx.fillRect(p.x * CELL_W, p.y * CELL_H, CELL_W, CELL_H);
-    }
-    ctx.fillStyle = PALETTE[C.WHITE];
-    ctx.fillRect(s.x * CELL_W, s.y * CELL_H, CELL_W, CELL_H);
-  }
+  // Spark trails + heads (original 0x11fa8 dashes, or high-visibility mode by default).
+  drawSparks(ctx, game, now, sparkStyle);
 
   // Player sprite: 5x5 rounded octagon (DS:0x5c64) XORed with colour 12 (LIGHT_RED),
   // matching 0x128bc so the underlying wall line shows through in light cyan (7 ^ 12 = 11).
@@ -109,6 +101,40 @@ export function drawGame(ctx, game, highScores, now) {
     } else {
       ctx.fillText(`${(game.percentTenths / 10).toFixed(1)}% CAPTURED`, 320, 218);
     }
+  }
+}
+
+function drawSparks(ctx, game, now, sparkStyle) {
+  for (const s of game.sparks) {
+    if (s.spawning) continue;
+    if (sparkStyle === 'original') {
+      ctx.fillStyle = PALETTE[C.GRAY];
+      for (const p of s.trail) {
+        if (p.dash) ctx.fillRect(p.x * CELL_W, p.y * CELL_H, CELL_W, CELL_H);
+      }
+      ctx.fillStyle = PALETTE[C.WHITE];
+      ctx.fillRect(s.x * CELL_W, s.y * CELL_H, CELL_W, CELL_H);
+      continue;
+    }
+    // High-visibility spark ("worm"): wider alternating yellow/magenta CGA trail
+    // and a pulsing dark-outlined cross head so it stands out on small screens.
+    for (const p of s.trail) {
+      ctx.fillStyle = PALETTE[p.dash ? C.YELLOW : C.LIGHT_MAGENTA];
+      ctx.fillRect(p.x * CELL_W - 1, p.y * CELL_H - 1, CELL_W + 2, CELL_H + 2);
+    }
+    const hx = s.x * CELL_W + CELL_W / 2;
+    const hy = s.y * CELL_H + CELL_H / 2;
+    const flash = ((now / 160) | 0) % 2 === 0;
+    const outer = PALETTE[flash ? C.YELLOW : C.WHITE];
+    const core = PALETTE[flash ? C.WHITE : C.YELLOW];
+    ctx.fillStyle = '#000';
+    ctx.fillRect(hx - 3, hy - 7, 6, 14);
+    ctx.fillRect(hx - 7, hy - 3, 14, 6);
+    ctx.fillStyle = outer;
+    ctx.fillRect(hx - 2, hy - 6, 4, 12);
+    ctx.fillRect(hx - 6, hy - 2, 12, 4);
+    ctx.fillStyle = core;
+    ctx.fillRect(hx - 3, hy - 3, 6, 6);
   }
 }
 

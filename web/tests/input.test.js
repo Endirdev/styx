@@ -56,11 +56,11 @@ test('resolveSteer combines keyboard and active touch steer pointers', () => {
   assert.equal(resolveSteer({ keySteer: false, touchSteerCount: 2 }), true);
 });
 
-test('swipeDirFromDelta enforces threshold, cardinal bias, and all 8 directions', () => {
+test('swipeDirFromDelta enforces threshold, strict cardinal bias, and all 8 directions', () => {
   assert.equal(swipeDirFromDelta(0, 0, 22), null);
   assert.equal(swipeDirFromDelta(15, 15, 22), null); // hypot ~21.21 < 22
 
-  // Deliberate 8 directions
+  // Deliberate 8 directions at exact 0/45/90/... angles
   assert.equal(swipeDirFromDelta(40, 0), 0);    // E
   assert.equal(swipeDirFromDelta(30, -30), 1);  // NE
   assert.equal(swipeDirFromDelta(0, -40), 2);   // N
@@ -70,13 +70,20 @@ test('swipeDirFromDelta enforces threshold, cardinal bias, and all 8 directions'
   assert.equal(swipeDirFromDelta(0, 40), 6);    // S
   assert.equal(swipeDirFromDelta(30, 30), 7);   // SE
 
-  // 20 degrees off cardinal snaps cleanly to cardinal (default cardinalHalfDeg = 28).
-  const rad = (20 * Math.PI) / 180;
-  assert.equal(swipeDirFromDelta(40 * Math.cos(rad), -40 * Math.sin(rad)), 0); // near E -> E
-  assert.equal(swipeDirFromDelta(40 * Math.cos(rad), 40 * Math.sin(rad)), 0);  // near E below -> E
-  assert.equal(swipeDirFromDelta(40 * Math.sin(rad), -40 * Math.cos(rad)), 2); // near N -> N
-  assert.equal(swipeDirFromDelta(-40 * Math.cos(rad), 40 * Math.sin(rad)), 4); // near W -> W
-  assert.equal(swipeDirFromDelta(40 * Math.sin(rad), 40 * Math.cos(rad)), 6);  // near S -> S
+  // 34 degrees off cardinal snaps cleanly to orthogonal (default cardinalHalfDeg = 36).
+  const rad34 = (34 * Math.PI) / 180;
+  assert.equal(swipeDirFromDelta(40 * Math.cos(rad34), -40 * Math.sin(rad34)), 0); // near E -> E
+  assert.equal(swipeDirFromDelta(40 * Math.cos(rad34), 40 * Math.sin(rad34)), 0);  // near E below -> E
+  assert.equal(swipeDirFromDelta(40 * Math.sin(rad34), -40 * Math.cos(rad34)), 2); // near N -> N
+  assert.equal(swipeDirFromDelta(-40 * Math.cos(rad34), 40 * Math.sin(rad34)), 4); // near W -> W
+  assert.equal(swipeDirFromDelta(40 * Math.sin(rad34), 40 * Math.cos(rad34)), 6);  // near S -> S
+
+  // Deliberate 40 degrees (inside the +/-9 deg diagonal cone around 45/135/225/315) still hits diagonals.
+  const rad40 = (40 * Math.PI) / 180;
+  assert.equal(swipeDirFromDelta(40 * Math.cos(rad40), -40 * Math.sin(rad40)), 1); // NE
+  assert.equal(swipeDirFromDelta(-40 * Math.cos(rad40), -40 * Math.sin(rad40)), 3); // NW
+  assert.equal(swipeDirFromDelta(-40 * Math.cos(rad40), 40 * Math.sin(rad40)), 5);  // SW
+  assert.equal(swipeDirFromDelta(40 * Math.cos(rad40), 40 * Math.sin(rad40)), 7);   // SE
 });
 
 test('SwipeController launches, turns, ignores 180 reversal while drawing, and clears on seal', () => {

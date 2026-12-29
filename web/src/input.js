@@ -45,9 +45,10 @@ export function resolveSteer({ keySteer = false, touchSteerCount = 0 } = {}) {
   return Boolean(keySteer || touchSteerCount > 0);
 }
 
-// Quantize a swipe displacement vector into 0..7 with slightly wider cardinal
-// sectors (+/- cardinalHalfDeg around 0/90/180/270) so casual swipes stay orthogonal.
-export function swipeDirFromDelta(dx, dy, threshold = 22, cardinalHalfDeg = 28) {
+// Quantize a swipe displacement vector into 0..7 with wide cardinal sectors
+// (+/- cardinalHalfDeg around 0/90/180/270) so casual swipes stay orthogonal
+// while deliberate ~45-degree swipes still hit diagonals.
+export function swipeDirFromDelta(dx, dy, threshold = 22, cardinalHalfDeg = 36) {
   if (Math.hypot(dx, dy) < threshold) return null;
   const deg = (((Math.atan2(-dy, dx) * 180) / Math.PI) % 360 + 360) % 360;
   const h = cardinalHalfDeg;

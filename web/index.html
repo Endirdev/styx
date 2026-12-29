@@ -260,6 +260,12 @@
     line-height: 1.6;
     font-size: 14px;
   }
+  .options-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
   .help-mobile { display: none; }
   #help-close {
     display: none;
@@ -538,12 +544,15 @@
   </main>
 
   <div id="help-panel" class="help">
+    <div class="options-row">
+      <button id="spark-style-btn" class="util-btn" type="button" aria-pressed="false">WORM: HIGH-VIS</button>
+    </div>
     <p><strong>How to play:</strong> Your figure rides the walls automatically. Press the opposite direction to reverse along the wall, or hold <kbd>Shift</kbd>
     (or <kbd>F1</kbd>) and steer with <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
     (or Numpad, or hold two keys for diagonals) to leave the wall and cut across the field. Touching a wall seals the
     cut: the side away from the Styx is filled and scored. Avoid the colourful Styx ribbon and the wall sparks — and don't stall in mid-cut!</p>
     <p class="help-mobile"><strong>Mobile controls:</strong> Tap <strong>STICK</strong>/<strong>SWIPE</strong> to switch modes. In <strong>Stick</strong> mode, steer with the left 8-way stick (drag opposite your heading to reverse on a wall) and hold <strong>CUT</strong> with your right thumb to draw. In <strong>Swipe</strong> mode, on-screen controls hide — swipe anywhere to move/cut in that direction until you swipe another way or seal the cut. Tap <strong>FULL</strong> to hide the address bar in supported browsers, and tap the screen to start or resume.</p>
-    <p><kbd>P</kbd> pause &middot; <kbd>M</kbd> sound on/off &middot; Fill in 80%+ to complete the level (1,000 bonus per whole % over 80%).
+    <p><kbd>P</kbd> pause &middot; <kbd>M</kbd> sound on/off &middot; <kbd>V</kbd> worm visibility &middot; Fill in 80%+ to complete the level (1,000 bonus per whole % over 80%).
     Score is multiplied by the cycling <strong>x1 / x5 / x10</strong> bonus.</p>
     <p>Web port of the 1984 DOS game by Windmill Software, built from the decompilation in this repository.</p>
     <button id="help-close" class="util-btn" type="button">CLOSE</button>

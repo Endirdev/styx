@@ -183,7 +183,7 @@ function syncUi() {
   }
   if (fullscreenBtn && !fullscreenBtn.hidden) {
     const active = isFullscreen();
-    fullscreenBtn.textContent = active ? 'EXIT' : 'FULL';
+    fullscreenBtn.textContent = 'FULL';
     fullscreenBtn.setAttribute('aria-pressed', String(active));
     fullscreenBtn.classList.toggle('active', active);
   }
@@ -293,13 +293,20 @@ window.addEventListener('keyup', (e) => {
   syncInput();
 });
 
+function focusInitialsInput() {
+  if (!initialsInput || game.state !== 'initials') return;
+  try { initialsInput.focus({ preventScroll: true }); }
+  catch { initialsInput.focus(); }
+}
+
 // Canvas tap: start, return to title, resume, or focus mobile initials input.
 canvas.addEventListener('pointerdown', (e) => {
   if (controlMode === 'swipe') return;
   activateTouchIfPointer(e);
   sound.unlock();
   if (game.state === 'initials') {
-    initialsInput?.focus();
+    e.preventDefault();
+    focusInitialsInput();
     return;
   }
   if (advanceOverlayState()) e.preventDefault();
@@ -307,13 +314,19 @@ canvas.addEventListener('pointerdown', (e) => {
 
 // Swipe-mode gesture handling across the entire stage.
 if (stageEl) {
+  stageEl.addEventListener('click', (e) => {
+    if (game.state !== 'initials') return;
+    if (e.target.closest && e.target.closest('#initials-bar')) return;
+    focusInitialsInput();
+  });
   stageEl.addEventListener('pointerdown', (e) => {
     if (controlMode !== 'swipe') return;
     if (e.target.closest && e.target.closest('#initials-bar')) return;
     activateTouchIfPointer(e);
     sound.unlock();
     if (game.state === 'initials') {
-      initialsInput?.focus();
+      e.preventDefault();
+      focusInitialsInput();
       return;
     }
     if (advanceOverlayState()) {

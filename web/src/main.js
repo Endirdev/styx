@@ -6,16 +6,23 @@ import { TICKS_PER_SECOND, SUB_STEPS_PER_TICK } from './constants.js';
 import { HighScoreFlow } from './highscores.js';
 import {
   stickDirFromDelta, clampStickOffset, resolveDirection, resolveSteer,
+  swipeDirFromDelta, SwipeController,
 } from './input.js';
+
+const CONTROL_MODE_KEY = 'styx-control-mode-v1';
+const SWIPE_THRESHOLD = 22;
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
+const stageEl = document.querySelector('.stage');
 const stickEl = document.getElementById('stick');
 const stickKnobEl = document.getElementById('stick-knob');
 const stickPips = Array.from(document.querySelectorAll('.stick-pip[data-dir]'));
 const steerBtn = document.getElementById('steer-btn');
+const modeBtn = document.getElementById('mode-btn');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const muteBtn = document.getElementById('mute-btn');
 const helpBtn = document.getElementById('help-btn');
@@ -27,6 +34,22 @@ const initialsSubmit = document.getElementById('initials-submit');
 
 const params = new URLSearchParams(location.search);
 if (params.has('touch')) document.body.classList.add('touch-active');
+
+function loadControlMode() {
+  const qp = params.get('controls');
+  if (qp === 'swipe' || qp === 'stick') return qp;
+  try {
+    const saved = localStorage.getItem(CONTROL_MODE_KEY);
+    if (saved === 'swipe' || saved === 'stick') return saved;
+  } catch { /* private mode */ }
+  return 'stick';
+}
+
+let controlMode = loadControlMode();
+document.body.classList.toggle('swipe-mode', controlMode === 'swipe');
+
+const fullscreenSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+if (fullscreenBtn && !fullscreenSupported) fullscreenBtn.hidden = true;
 
 const game = new Game();
 const sound = new Sound();
@@ -45,6 +68,10 @@ let touchDir = null; // 0..7 from thumbstick, or null
 let stickPointerId = null;
 const steerPointers = new Set();
 
+const swipeController = new SwipeController();
+let swipePointerId = null;
+let swipeAnchor = null;
+
 const KEY_TO_HELD = {
   ArrowUp: 'ArrowUp', KeyW: 'ArrowUp', Numpad8: 'ArrowUp',
   ArrowDown: 'ArrowDown', KeyS: 'ArrowDown', Numpad2: 'ArrowDown',
@@ -57,9 +84,13 @@ const NUMPAD_DIAG = {
 };
 
 function syncInput() {
+  const activeTouchDir = controlMode === 'swipe' ? swipeController.dir : touchDir;
+  const activeTouchSteerCount = controlMode === 'swipe'
+    ? (swipeController.steer ? 1 : 0)
+    : steerPointers.size;
   game.setInput({
-    steer: resolveSteer({ keySteer: keySteerHeld, touchSteerCount: steerPointers.size }),
-    dir: resolveDirection({ touchDir, diagHeld, held }),
+    steer: resolveSteer({ keySteer: keySteerHeld, touchSteerCount: activeTouchSteerCount }),
+    dir: resolveDirection({ touchDir: activeTouchDir, diagHeld, held }),
   });
 }
 
@@ -84,7 +115,39 @@ function clearHeldInputs() {
   steerPointers.clear();
   if (steerBtn) steerBtn.classList.remove('active');
   resetStick();
+  swipeController.clear();
+  swipePointerId = null;
+  swipeAnchor = null;
   syncInput();
+}
+
+function setControlMode(mode) {
+  controlMode = mode === 'swipe' ? 'swipe' : 'stick';
+  try { localStorage.setItem(CONTROL_MODE_KEY, controlMode); } catch { /* private mode */ }
+  document.body.classList.toggle('swipe-mode', controlMode === 'swipe');
+  clearHeldInputs();
+  syncUi();
+}
+
+function isFullscreen() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function toggleFullscreen() {
+  if (!fullscreenSupported) return;
+  if (isFullscreen()) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+  } else {
+    const root = document.documentElement;
+    if (root.requestFullscreen) {
+      root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
+        root.requestFullscreen().catch(() => {});
+      });
+    } else if (root.webkitRequestFullscreen) {
+      root.webkitRequestFullscreen();
+    }
+  }
 }
 
 function hasInitialsChar() {
@@ -92,6 +155,18 @@ function hasInitialsChar() {
 }
 
 function syncUi() {
+  if (modeBtn) {
+    const swipe = controlMode === 'swipe';
+    modeBtn.textContent = swipe ? 'SWIPE' : 'STICK';
+    modeBtn.setAttribute('aria-pressed', String(swipe));
+    modeBtn.classList.toggle('active', swipe);
+  }
+  if (fullscreenBtn && !fullscreenBtn.hidden) {
+    const active = isFullscreen();
+    fullscreenBtn.textContent = active ? 'EXIT' : 'FULL';
+    fullscreenBtn.setAttribute('aria-pressed', String(active));
+    fullscreenBtn.classList.toggle('active', active);
+  }
   if (pauseBtn) {
     const paused = game.state === 'paused';
     pauseBtn.textContent = paused ? 'RESUME' : 'PAUSE';
@@ -190,6 +265,7 @@ window.addEventListener('keyup', (e) => {
 
 // Canvas tap: start, return to title, resume, or focus mobile initials input.
 canvas.addEventListener('pointerdown', (e) => {
+  if (controlMode === 'swipe') return;
   activateTouchIfPointer(e);
   sound.unlock();
   if (game.state === 'initials') {
@@ -198,6 +274,49 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (advanceOverlayState()) e.preventDefault();
 });
+
+// Swipe-mode gesture handling across the entire stage.
+if (stageEl) {
+  stageEl.addEventListener('pointerdown', (e) => {
+    if (controlMode !== 'swipe') return;
+    if (e.target.closest && e.target.closest('#initials-bar')) return;
+    activateTouchIfPointer(e);
+    sound.unlock();
+    if (game.state === 'initials') {
+      initialsInput?.focus();
+      return;
+    }
+    if (advanceOverlayState()) {
+      e.preventDefault();
+      return;
+    }
+    if (swipePointerId !== null) return;
+    e.preventDefault();
+    swipePointerId = e.pointerId;
+    swipeAnchor = { x: e.clientX, y: e.clientY };
+    tryCapture(stageEl, e.pointerId);
+  });
+  stageEl.addEventListener('pointermove', (e) => {
+    if (controlMode !== 'swipe' || e.pointerId !== swipePointerId || !swipeAnchor) return;
+    e.preventDefault();
+    const dx = e.clientX - swipeAnchor.x;
+    const dy = e.clientY - swipeAnchor.y;
+    const dir = swipeDirFromDelta(dx, dy, SWIPE_THRESHOLD);
+    if (dir !== null) {
+      swipeController.applySwipe(dir, game.player);
+      swipeAnchor = { x: e.clientX, y: e.clientY };
+      syncInput();
+    }
+  });
+  const endSwipe = (e) => {
+    if (e.pointerId !== swipePointerId) return;
+    swipePointerId = null;
+    swipeAnchor = null;
+  };
+  stageEl.addEventListener('pointerup', endSwipe);
+  stageEl.addEventListener('pointercancel', endSwipe);
+  stageEl.addEventListener('lostpointercapture', endSwipe);
+}
 
 // 8-way thumbstick
 function applyStickPointer(e) {
@@ -262,6 +381,23 @@ if (steerBtn) {
 }
 
 // Utility bar buttons
+if (modeBtn) {
+  modeBtn.addEventListener('click', () => {
+    sound.unlock();
+    setControlMode(controlMode === 'swipe' ? 'stick' : 'swipe');
+  });
+}
+
+if (fullscreenBtn) {
+  fullscreenBtn.addEventListener('click', () => {
+    sound.unlock();
+    toggleFullscreen();
+  });
+}
+
+document.addEventListener('fullscreenchange', syncUi);
+document.addEventListener('webkitfullscreenchange', syncUi);
+
 if (pauseBtn) {
   pauseBtn.addEventListener('click', () => {
     sound.unlock();
@@ -328,6 +464,10 @@ function frame(now) {
   while (acc >= SUB_TICK_MS) {
     acc -= SUB_TICK_MS;
     game.subStep();
+    if (controlMode === 'swipe' && game.state === 'playing') {
+      swipeController.afterStep(game.player);
+      syncInput();
+    }
     if (game.captureCount !== prevCaptureCount) {
       prevCaptureCount = game.captureCount;
       sound.fill();
@@ -340,8 +480,8 @@ function frame(now) {
     }
     // State-transition sounds / high-score prompt
     if (game.state !== prevState) {
-      if (game.state === 'dying') sound.death();
-      if (game.state === 'levelComplete') sound.levelComplete();
+      if (game.state === 'dying') { sound.death(); swipeController.clear(); syncInput(); }
+      if (game.state === 'levelComplete') { sound.levelComplete(); swipeController.clear(); syncInput(); }
       if (game.state === 'playing' && prevState === 'dying') sound.spawn();
       if (game.state === 'gameOver') {
         clearHeldInputs();

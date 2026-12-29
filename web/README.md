@@ -31,9 +31,13 @@ First use: repo **Settings → Pages → Build and deployment → Source: GitHub
 
 On touch devices (portrait or landscape) an 8-way thumbstick (left thumb) and
 a hold-to-<strong>CUT</strong> button (right thumb) appear, along with
-<strong>PAUSE</strong>, <strong>SFX</strong>, and <strong>?</strong> buttons and
-an on-screen initials input for high scores. Tap the screen to start or resume.
-Append `?touch=1` on desktop to preview the touch layout.
+<strong>STICK/SWIPE</strong>, <strong>FULL</strong> (fullscreen, when supported
+by the browser), <strong>PAUSE</strong>, <strong>SFX</strong>, and <strong>?</strong>
+buttons and an on-screen initials input for high scores. In <strong>Swipe</strong>
+mode the graphical stick and CUT button hide so you can swipe anywhere to move
+and cut continuously until the next swipe or until the cut seals. Tap the
+screen to start or resume. Append `?touch=1` on desktop to preview the touch
+layout (or `?touch=1&controls=swipe` for swipe mode).
 
 Release the steer key to stall in mid-cut — stalling for too long (or hitting
 your own trail) charges the fuse timer and is fatal, as in the original.

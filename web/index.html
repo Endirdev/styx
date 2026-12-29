@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Styx (1984) — Web Port</title>
 <style>
   :root {
@@ -69,6 +71,7 @@
     cursor: pointer;
     touch-action: manipulation;
   }
+  .util-btn[hidden] { display: none; }
   .util-btn.active {
     border-color: var(--cyan);
     color: var(--cyan);
@@ -287,8 +290,16 @@
       justify-content: space-between;
       margin-bottom: 6px;
       flex: 0 0 auto;
+      gap: 6px;
     }
-    .mobile-actions { display: flex; }
+    .topbar h1 { font-size: 17px; letter-spacing: 1px; }
+    .mobile-actions { display: flex; gap: 4px; }
+    .util-btn {
+      padding: 5px 7px;
+      min-height: 32px;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+    }
     .stage {
       flex: 1 1 auto;
       min-height: 0;
@@ -335,6 +346,16 @@
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
     }
     .help.open #help-close { display: block; }
+    body.swipe-mode .stage {
+      grid-template-areas: "canvas";
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+      touch-action: none;
+    }
+    body.swipe-mode .touch-zone { display: none; }
+    body.swipe-mode canvas {
+      width: min(100%, calc((100dvh - 54px) * 1.6));
+    }
   }
   body.touch-active {
     height: 100dvh;
@@ -350,8 +371,16 @@
     justify-content: space-between;
     margin-bottom: 6px;
     flex: 0 0 auto;
+    gap: 6px;
   }
-  body.touch-active .mobile-actions { display: flex; }
+  body.touch-active .topbar h1 { font-size: 17px; letter-spacing: 1px; }
+  body.touch-active .mobile-actions { display: flex; gap: 4px; }
+  body.touch-active .util-btn {
+    padding: 5px 7px;
+    min-height: 32px;
+    font-size: 11px;
+    letter-spacing: 0.3px;
+  }
   body.touch-active .stage {
     flex: 1 1 auto;
     min-height: 0;
@@ -398,6 +427,16 @@
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
   }
   body.touch-active .help.open #help-close { display: block; }
+  body.touch-active.swipe-mode .stage {
+    grid-template-areas: "canvas";
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+    touch-action: none;
+  }
+  body.touch-active.swipe-mode .touch-zone { display: none; }
+  body.touch-active.swipe-mode canvas {
+    width: min(100%, calc((100dvh - 54px) * 1.6));
+  }
 
   @media (pointer: coarse) and (orientation: landscape) and (max-height: 540px),
          (hover: none) and (orientation: landscape) and (max-height: 540px) {
@@ -406,6 +445,7 @@
       --pip-r: 58px;
       --cut-size: 104px;
     }
+    .topbar { margin-bottom: 4px; }
     .stage {
       grid-template-areas: "left canvas right";
       grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
@@ -414,6 +454,14 @@
     canvas {
       width: min(calc(100vw - 300px), calc((100dvh - 56px) * 1.6));
     }
+    body.swipe-mode .stage {
+      grid-template-areas: "canvas";
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    body.swipe-mode canvas {
+      width: min(100%, calc((100dvh - 54px) * 1.6));
+    }
   }
   @media (orientation: landscape) and (max-height: 540px) {
     body.touch-active {
@@ -421,6 +469,7 @@
       --pip-r: 58px;
       --cut-size: 104px;
     }
+    body.touch-active .topbar { margin-bottom: 4px; }
     body.touch-active .stage {
       grid-template-areas: "left canvas right";
       grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
@@ -428,6 +477,14 @@
     }
     body.touch-active canvas {
       width: min(calc(100vw - 300px), calc((100dvh - 56px) * 1.6));
+    }
+    body.touch-active.swipe-mode .stage {
+      grid-template-areas: "canvas";
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    body.touch-active.swipe-mode canvas {
+      width: min(100%, calc((100dvh - 54px) * 1.6));
     }
   }
 </style>
@@ -437,6 +494,8 @@
   <header class="topbar">
     <h1>STYX</h1>
     <div class="mobile-actions">
+      <button id="mode-btn" class="util-btn" type="button" aria-pressed="false" title="Switch between thumbstick and swipe controls">STICK</button>
+      <button id="fullscreen-btn" class="util-btn" type="button" aria-pressed="false" title="Toggle fullscreen">FULL</button>
       <button id="pause-btn" class="util-btn" type="button" aria-pressed="false">PAUSE</button>
       <button id="mute-btn" class="util-btn" type="button" aria-pressed="false">SFX</button>
       <button id="help-btn" class="util-btn" type="button" aria-expanded="false" aria-controls="help-panel">?</button>
@@ -483,7 +542,7 @@
     (or <kbd>F1</kbd>) and steer with <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
     (or Numpad, or hold two keys for diagonals) to leave the wall and cut across the field. Touching a wall seals the
     cut: the side away from the Styx is filled and scored. Avoid the colourful Styx ribbon and the wall sparks — and don't stall in mid-cut!</p>
-    <p class="help-mobile"><strong>Mobile controls:</strong> Use your left thumb on the 8-way stick to steer (drag opposite your heading to reverse on a wall) and hold <strong>CUT</strong> with your right thumb to leave the wall and draw. Tap the screen to start or resume.</p>
+    <p class="help-mobile"><strong>Mobile controls:</strong> Tap <strong>STICK</strong>/<strong>SWIPE</strong> to switch modes. In <strong>Stick</strong> mode, steer with the left 8-way stick (drag opposite your heading to reverse on a wall) and hold <strong>CUT</strong> with your right thumb to draw. In <strong>Swipe</strong> mode, on-screen controls hide — swipe anywhere to move/cut in that direction until you swipe another way or seal the cut. Tap <strong>FULL</strong> to hide the address bar in supported browsers, and tap the screen to start or resume.</p>
     <p><kbd>P</kbd> pause &middot; <kbd>M</kbd> sound on/off &middot; Fill in 80%+ to complete the level (1,000 bonus per whole % over 80%).
     Score is multiplied by the cycling <strong>x1 / x5 / x10</strong> bonus.</p>
     <p>Web port of the 1984 DOS game by Windmill Software, built from the decompilation in this repository.</p>

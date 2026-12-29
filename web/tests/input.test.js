@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   stickDirFromDelta, clampStickOffset, resolveDirection, resolveSteer,
+  swipeDirFromDelta, SwipeController,
 } from '../src/input.js';
+import { Game } from '../src/engine.js';
 
 test('stickDirFromDelta respects deadzone and maps all 8 directions', () => {
   assert.equal(stickDirFromDelta(0, 0, 12), null);
@@ -52,4 +54,106 @@ test('resolveSteer combines keyboard and active touch steer pointers', () => {
   assert.equal(resolveSteer({ keySteer: true, touchSteerCount: 0 }), true);
   assert.equal(resolveSteer({ keySteer: false, touchSteerCount: 1 }), true);
   assert.equal(resolveSteer({ keySteer: false, touchSteerCount: 2 }), true);
+});
+
+test('swipeDirFromDelta enforces threshold, cardinal bias, and all 8 directions', () => {
+  assert.equal(swipeDirFromDelta(0, 0, 22), null);
+  assert.equal(swipeDirFromDelta(15, 15, 22), null); // hypot ~21.21 < 22
+
+  // Deliberate 8 directions
+  assert.equal(swipeDirFromDelta(40, 0), 0);    // E
+  assert.equal(swipeDirFromDelta(30, -30), 1);  // NE
+  assert.equal(swipeDirFromDelta(0, -40), 2);   // N
+  assert.equal(swipeDirFromDelta(-30, -30), 3); // NW
+  assert.equal(swipeDirFromDelta(-40, 0), 4);   // W
+  assert.equal(swipeDirFromDelta(-30, 30), 5);  // SW
+  assert.equal(swipeDirFromDelta(0, 40), 6);    // S
+  assert.equal(swipeDirFromDelta(30, 30), 7);   // SE
+
+  // 20 degrees off cardinal snaps cleanly to cardinal (default cardinalHalfDeg = 28).
+  const rad = (20 * Math.PI) / 180;
+  assert.equal(swipeDirFromDelta(40 * Math.cos(rad), -40 * Math.sin(rad)), 0); // near E -> E
+  assert.equal(swipeDirFromDelta(40 * Math.cos(rad), 40 * Math.sin(rad)), 0);  // near E below -> E
+  assert.equal(swipeDirFromDelta(40 * Math.sin(rad), -40 * Math.cos(rad)), 2); // near N -> N
+  assert.equal(swipeDirFromDelta(-40 * Math.cos(rad), 40 * Math.sin(rad)), 4); // near W -> W
+  assert.equal(swipeDirFromDelta(40 * Math.sin(rad), 40 * Math.cos(rad)), 6);  // near S -> S
+});
+
+test('SwipeController launches, turns, ignores 180 reversal while drawing, and clears on seal', () => {
+  const g = new Game();
+  g.startGame();
+  g.qix = [];
+  g.sparks = [];
+  const sc = new SwipeController();
+
+  const sync = () => g.setInput({ steer: sc.steer, dir: sc.dir });
+  const step = () => { g.subStep(); sc.afterStep(g.player); sync(); };
+
+  // Start on bottom wall (80, 97); swipe North to launch into drawing.
+  assert.equal(sc.applySwipe(2, g.player), true);
+  sync();
+  for (let i = 0; i < 6; i++) step();
+  assert.equal(g.player.mode, 'drawing');
+  assert.equal(g.player.x, 80);
+  assert.equal(g.player.y, 91);
+  assert.equal(sc.dir, 2);
+  assert.equal(sc.steer, true);
+
+  // Swipe East while drawing: turns East and continues East with no extra swipes.
+  assert.equal(sc.applySwipe(0, g.player), true);
+  sync();
+  for (let i = 0; i < 5; i++) step();
+  assert.equal(g.player.mode, 'drawing');
+  assert.equal(g.player.x, 85);
+  assert.equal(g.player.y, 91);
+
+  // Swiping West (180 opposite of East) while drawing is ignored.
+  assert.equal(sc.applySwipe(4, g.player), false);
+  assert.equal(sc.dir, 0);
+  assert.equal(sc.steer, true);
+
+  // Swipe South back to bottom wall: seals cut and clears latched swipe state.
+  assert.equal(sc.applySwipe(6, g.player), true);
+  sync();
+  for (let i = 0; i < 10 && g.player.mode === 'drawing'; i++) step();
+  assert.equal(g.player.mode, 'wall');
+  assert.equal(sc.dir, null);
+  assert.equal(sc.steer, false);
+});
+
+test('SwipeController clears on wall reversal and expires buffered wall swipe', () => {
+  const g = new Game();
+  g.startGame();
+  g.qix = [];
+  g.sparks = [];
+  const sc = new SwipeController({ wallBufferSteps: 5 });
+
+  // Place player on bottom wall heading East (dir 0) with hand 2.
+  g.player.x = 80;
+  g.player.y = 97;
+  g.player.dir = 0;
+  g.player.mode = 'wall';
+  g.player.hand = 2;
+
+  // Swipe opposite wall heading (West = 4): flips handedness and clears swipe.
+  assert.equal(sc.applySwipe(4, g.player), true);
+  g.setInput({ steer: sc.steer, dir: sc.dir });
+  g.subStep();
+  sc.afterStep(g.player);
+  assert.equal(g.player.hand, 1);
+  assert.equal(g.player.mode, 'wall');
+  assert.equal(sc.dir, null);
+  assert.equal(sc.steer, false);
+
+  // Swipe South (into solid outer wall): expires after wallBufferSteps.
+  assert.equal(sc.applySwipe(6, g.player), true);
+  g.setInput({ steer: sc.steer, dir: sc.dir });
+  for (let i = 0; i < 5; i++) {
+    g.subStep();
+    sc.afterStep(g.player);
+    g.setInput({ steer: sc.steer, dir: sc.dir });
+  }
+  assert.equal(g.player.mode, 'wall');
+  assert.equal(sc.dir, null);
+  assert.equal(sc.steer, false);
 });
